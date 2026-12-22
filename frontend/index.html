@@ -47,6 +47,59 @@
             animation: spin 0.7s linear infinite;
         }
         @keyframes spin { to { transform: rotate(360deg); } }
+        .audit-markdown {
+            color: #4C0D77;
+            font-size: 0.875rem;
+            line-height: 1.75;
+            overflow-wrap: anywhere;
+        }
+        .audit-markdown > * + * { margin-top: 1rem; }
+        .audit-markdown h3,
+        .audit-markdown h4,
+        .audit-markdown h5 {
+            color: #2A0845;
+            font-weight: 700;
+            line-height: 1.35;
+        }
+        .audit-markdown h3 {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            border-bottom: 1px solid #E8DFD1;
+            padding-bottom: 0.6rem;
+            font-size: 1rem;
+        }
+        .audit-markdown h3::before {
+            width: 0.25rem;
+            height: 1.1rem;
+            border-radius: 9999px;
+            background: #7B1FA2;
+            content: "";
+        }
+        .audit-markdown h4 { font-size: 0.9375rem; }
+        .audit-markdown h5 { font-size: 0.875rem; }
+        .audit-markdown ul,
+        .audit-markdown ol {
+            display: grid;
+            gap: 0.55rem;
+            padding: 0;
+            list-style: none;
+        }
+        .audit-markdown li {
+            position: relative;
+            border: 1px solid #F0E7F5;
+            border-left: 3px solid #B67ACD;
+            border-radius: 0.6rem;
+            background: #FCFAFD;
+            padding: 0.65rem 0.85rem;
+        }
+        .audit-markdown strong { color: #3B0A5F; font-weight: 700; }
+        .audit-markdown code {
+            border-radius: 0.25rem;
+            background: #F3E5F5;
+            padding: 0.1rem 0.3rem;
+            font-size: 0.8em;
+        }
     </style>
 </head>
 <body class="bg-cream-50 text-purple-900 min-h-screen font-sans antialiased">
@@ -58,7 +111,6 @@
                 <div class="flex items-center space-x-3">
                     <div class="w-3 h-3 rounded-full bg-cream-100 animate-pulse"></div>
                     <span class="font-bold text-lg tracking-wide text-cream-50 whitespace-nowrap">RiskEngine AI</span>
-                    <span class="text-xs bg-purple-800 text-cream-200 px-2 py-0.5 rounded border border-purple-700">v2.0</span>
                 </div>
                 <div class="tab-navigation flex space-x-1 bg-purple-950 p-1 rounded-lg border border-purple-800 overflow-x-auto max-w-full">
                     <button onclick="switchTab('dashboard')" id="tab-dashboard" class="px-4 py-1.5 text-sm font-medium rounded-md bg-cream-100 text-purple-900 font-semibold transition flex-shrink-0 whitespace-nowrap">Dashboard</button>
@@ -120,7 +172,7 @@
                     </div>
                     <div class="my-6 p-4 bg-cream-100 rounded-lg border border-cream-200 text-xs space-y-2">
                         <div class="flex justify-between"><span class="text-purple-700">Static decision model:</span><span class="font-semibold">KMeans-SMOTE + XGBoost</span></div>
-                        <div class="flex justify-between"><span class="text-purple-700">Deep analysis:</span><span class="font-semibold">SHAP + optional Gemini audit</span></div>
+                        <div class="flex justify-between"><span class="text-purple-700">Deep analysis:</span><span class="font-semibold">SHAP + optional Groq audit</span></div>
                     </div>
                     <button id="simulate-button" type="button" onclick="triggerSingleSimulation()" class="w-full py-2.5 bg-purple-800 hover:bg-purple-900 text-cream-50 font-semibold text-sm rounded-lg transition shadow-md">
                         Simulate Single Transaction
@@ -236,12 +288,23 @@
                             </div>
                             <span id="res-badge" class="px-3 py-1 text-xs font-bold rounded-full">UNKNOWN</span>
                         </div>
-                        <div>
-                            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                                <h4 class="text-xs font-semibold text-purple-800 uppercase">LLM Audit Explanation</h4>
-                                <button id="generate-audit-button" type="button" onclick="generateTransactionAudit()" class="rounded border border-purple-200 px-3 py-1 text-xs font-semibold text-purple-800 hover:bg-purple-50">Generate optional audit</button>
+                        <div class="overflow-hidden rounded-xl border border-purple-100 bg-white shadow-sm">
+                            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-purple-100 bg-gradient-to-r from-purple-50 via-white to-cream-50 px-4 py-3">
+                                <div class="flex items-center gap-3">
+                                    <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-100 text-purple-700" aria-hidden="true">
+                                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3.5 14.2 9l5.8 2.2-5.8 2.2L12 19l-2.2-5.6L4 11.2 9.8 9 12 3.5Z" />
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" />
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <h4 class="text-sm font-bold text-purple-900">Audit explanation</h4>
+                                        <p class="mt-0.5 text-xs text-purple-600">AI summary grounded in transaction data and SHAP drivers</p>
+                                    </div>
+                                </div>
+                                <button id="generate-audit-button" type="button" onclick="generateTransactionAudit()" class="rounded-lg border border-purple-200 bg-white px-3 py-2 text-xs font-semibold text-purple-800 shadow-sm transition hover:border-purple-300 hover:bg-purple-50 disabled:cursor-wait disabled:opacity-60">Generate audit</button>
                             </div>
-                            <p id="res-llm" class="text-xs text-purple-900 p-3 bg-cream-50 rounded border border-cream-200 leading-relaxed"></p>
+                            <article id="res-llm" class="audit-markdown px-4 py-4 sm:px-5 sm:py-5" aria-live="polite"></article>
                         </div>
                         <div>
                             <h4 class="text-xs font-semibold text-purple-800 mb-2 uppercase">SHAP Feature Contributions</h4>
@@ -523,6 +586,83 @@
             })[character]);
         }
 
+        function appendAuditInlineText(container, text) {
+            String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g).forEach(part => {
+                if (part.startsWith('**') && part.endsWith('**')) {
+                    const strong = document.createElement('strong');
+                    strong.textContent = part.slice(2, -2);
+                    container.appendChild(strong);
+                } else if (part.startsWith('`') && part.endsWith('`')) {
+                    const code = document.createElement('code');
+                    code.textContent = part.slice(1, -1);
+                    container.appendChild(code);
+                } else {
+                    container.appendChild(document.createTextNode(part));
+                }
+            });
+        }
+
+        function renderAuditMarkdown(container, markdown) {
+            container.replaceChildren();
+            let list = null;
+            let paragraph = [];
+
+            const flushParagraph = () => {
+                if (!paragraph.length) return;
+                const element = document.createElement('p');
+                appendAuditInlineText(element, paragraph.join(' '));
+                container.appendChild(element);
+                paragraph = [];
+            };
+
+            const flushList = () => {
+                list = null;
+            };
+
+            String(markdown ?? '').split(/\r?\n/).forEach(line => {
+                const trimmed = line.trim();
+                const heading = trimmed.match(/^(#{1,3})\s+(.+)$/);
+                const bullet = trimmed.match(/^[-*]\s+(.+)$/);
+                const numberedItem = trimmed.match(/^\d+[.)]\s+(.+)$/);
+
+                if (!trimmed) {
+                    flushParagraph();
+                    flushList();
+                    return;
+                }
+
+                if (heading) {
+                    flushParagraph();
+                    flushList();
+                    const element = document.createElement(
+                        `h${Math.min(5, heading[1].length + 2)}`
+                    );
+                    appendAuditInlineText(element, heading[2]);
+                    container.appendChild(element);
+                    return;
+                }
+
+                if (bullet || numberedItem) {
+                    flushParagraph();
+                    const listTag = numberedItem ? 'ol' : 'ul';
+                    if (!list || list.tagName.toLowerCase() !== listTag) {
+                        flushList();
+                        list = document.createElement(listTag);
+                        container.appendChild(list);
+                    }
+                    const item = document.createElement('li');
+                    appendAuditInlineText(item, (bullet || numberedItem)[1]);
+                    list.appendChild(item);
+                    return;
+                }
+
+                flushList();
+                paragraph.push(trimmed);
+            });
+
+            flushParagraph();
+        }
+
         function formatNumber(value, digits = 2) {
             const number = Number(value);
             return Number.isFinite(number)
@@ -696,10 +836,14 @@
             document.getElementById('analysis-context').innerText = context;
             currentAnalysisTransaction = transaction;
             document.getElementById('res-score').innerText = Number(transaction.risk_score).toFixed(4);
-            document.getElementById('res-llm').innerText =
-                transaction.llm_audit || 'Not generated. Request an optional Gemini audit when needed.';
+            renderAuditMarkdown(
+                document.getElementById('res-llm'),
+                transaction.llm_audit || 'Not generated. Request an optional Groq audit when needed.'
+            );
             const auditButton = document.getElementById('generate-audit-button');
-            auditButton.classList.toggle('hidden', Boolean(transaction.llm_audit));
+            const hasAudit = Boolean(transaction.llm_audit) &&
+                !transaction.llm_audit.startsWith('⚠️ LLM Audit Generation Error:');
+            auditButton.classList.toggle('hidden', hasAudit);
             renderTransactionDetails(transaction);
 
             const badge = document.getElementById('res-badge');
@@ -848,8 +992,10 @@
                 }
             } catch (err) {
                 if (requestId === explanationRequestId) {
-                    document.getElementById('res-llm').innerText =
-                        'Deep analysis could not be prepared; the risk score is still available.';
+                    renderAuditMarkdown(
+                        document.getElementById('res-llm'),
+                        'Deep analysis could not be prepared; the risk score is still available.'
+                    );
                     error.innerText = `Risk score is ready, but deep analysis failed: ${err.message}`;
                     error.classList.remove('hidden');
                 }
@@ -867,20 +1013,23 @@
             const audit = document.getElementById('res-llm');
             const transactionId = currentAnalysisTransaction.transaction_id;
             button.disabled = true;
-            button.innerText = 'Generating (15s max)…';
-            audit.innerText = 'Requesting optional Gemini audit…';
+            button.innerText = 'Generating (up to 60s)…';
+            renderAuditMarkdown(audit, 'Requesting optional Groq audit…');
             try {
                 const result = await requestJson(
                     `/api/v1/transaction/${encodeURIComponent(transactionId)}/audit`,
-                    { method: 'POST', signal: AbortSignal.timeout(20_000) }
+                    { method: 'POST', signal: AbortSignal.timeout(70_000) }
                 );
-                audit.innerText = result.llm_audit || 'Gemini returned no audit text.';
+                renderAuditMarkdown(
+                    audit,
+                    result.llm_audit || 'Groq returned no audit text.'
+                );
                 if (currentAnalysisTransaction?.transaction_id === transactionId) {
                     currentAnalysisTransaction.llm_audit = result.llm_audit;
                     button.classList.toggle('hidden', Boolean(result.llm_audit));
                 }
             } catch (err) {
-                audit.innerText = `Optional audit failed: ${err.message}`;
+                renderAuditMarkdown(audit, `Optional audit failed: ${err.message}`);
             } finally {
                 button.disabled = false;
                 button.innerText = 'Generate optional audit';

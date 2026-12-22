@@ -35,7 +35,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from src.data_pipeline import PaySimDataPipeline
-from src.explainability import FraudXAIExplainer
+from src.explainability import FraudXAIExplainer, LLMExplanationError
 from src.database import DatabaseManager
 
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
@@ -598,12 +598,16 @@ def generate_transaction_audit(transaction_id: str) -> Dict[str, Any]:
             detail="Generate SHAP details before requesting the audit.",
         )
 
-    audit = state.xai_engine.generate_llm_explanation(
-        risk_score=float(record["risk_score"]),
-        decision=record["decision"],
-        input_df=input_data,
-        shap_df=contributions,
-    )
+    try:
+        audit = state.xai_engine.generate_llm_explanation(
+            risk_score=float(record["risk_score"]),
+            decision=record["decision"],
+            input_df=input_data,
+            shap_df=contributions,
+        )
+    except LLMExplanationError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e)) from e
+
     database.update_transaction_analysis(
         transaction_id,
         record["shap_contributions"],

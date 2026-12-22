@@ -12,7 +12,7 @@ class PaySimDataPipeline:
     def __init__(
         self,
         raw_filepath: str,
-        sample_size: int = 200000,
+        sample_size: int = 800000,
         random_state: int = 42
     ):
         self.raw_filepath = raw_filepath
@@ -283,8 +283,12 @@ class PaySimDataPipeline:
         )
 
         print(
-            f" - Features ({len(X_train.columns)}): "
+            f" - X_train Features ({len(X_train.columns)}): "
             f"{list(X_train.columns)}"
+        )
+        print(
+                    f" - X_test Features ({len(X_test.columns)}): "
+                    f"{list(X_test.columns)}"
         )
 
         return X_train, X_test, y_train, y_test

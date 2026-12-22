@@ -1,10 +1,15 @@
+
 import os
 import joblib
 import pandas as pd
 import numpy as np
 
 from xgboost import XGBClassifier
-from sklearn.metrics import precision_recall_fscore_support, roc_auc_score
+from sklearn.metrics import (
+    precision_recall_fscore_support,
+    roc_auc_score,
+    accuracy_score
+)
 from imblearn.over_sampling import SMOTE, KMeansSMOTE
 from sklearn.cluster import MiniBatchKMeans
 
@@ -17,9 +22,6 @@ class FraudModelTrainer:
     1. Baseline XGBoost
     2. Standard SMOTE + XGBoost
     3. KMeans-SMOTE + XGBoost
-
-    Training and testing data are provided by the
-    preprocessed PaySimDataPipeline.
     """
 
     def __init__(
@@ -30,7 +32,7 @@ class FraudModelTrainer:
         y_test: pd.Series,
         models_dir: str
     ):
-        # Convert feature data to float32 to reduce memory usage
+        # Convert features to float32 to reduce memory usage
         self.X_train = X_train.astype(np.float32)
         self.X_test = X_test.astype(np.float32)
 
@@ -38,19 +40,17 @@ class FraudModelTrainer:
         self.y_train = y_train.astype(int)
         self.y_test = y_test.astype(int)
 
-        # Model storage directory
+        # Create model storage directory
         self.models_dir = models_dir
         os.makedirs(self.models_dir, exist_ok=True)
 
     def evaluate_performance(self, model, model_name: str) -> dict:
-        """
-        Evaluate the trained model on the untouched test set.
-        """
+        """Evaluate the model on the untouched test set."""
 
-        # Predicted class: 0 = legitimate, 1 = fraud
+        # Predict classes: 0 = legitimate, 1 = fraud
         y_pred = model.predict(self.X_test)
 
-        # Fraud probability
+        # Predict fraud probabilities
         y_prob = model.predict_proba(self.X_test)[:, 1]
 
         # Calculate classification metrics
@@ -61,8 +61,9 @@ class FraudModelTrainer:
             zero_division=0
         )
 
-        # ROC-AUC uses probability scores
+        # Calculate ROC-AUC and accuracy
         auc_roc = roc_auc_score(self.y_test, y_prob)
+        accuracy = accuracy_score(self.y_test, y_pred)
 
         print(
             f"\n==================== {model_name} Results ===================="
@@ -71,6 +72,7 @@ class FraudModelTrainer:
         print(f" Recall:    {recall:.4f}")
         print(f" F1-Score:  {f1:.4f}")
         print(f" AUC-ROC:   {auc_roc:.4f}")
+        print(f" Accuracy:  {accuracy:.4f}")
         print("==============================================================")
 
         return {
@@ -78,14 +80,12 @@ class FraudModelTrainer:
             "precision": precision,
             "recall": recall,
             "f1_score": f1,
-            "auc_roc": auc_roc
+            "auc_roc": auc_roc,
+            "accuracy": accuracy
         }
 
     def train_baseline(self):
-        """
-        Train baseline XGBoost on the original imbalanced
-        training data using scale_pos_weight.
-        """
+        """Train baseline XGBoost on imbalanced data."""
 
         print(
             "\n[Scenario 1A] "
@@ -119,7 +119,6 @@ class FraudModelTrainer:
         )
 
         joblib.dump(model, model_path)
-
         print(f"Model saved to: {model_path}")
 
         results = self.evaluate_performance(
@@ -130,10 +129,7 @@ class FraudModelTrainer:
         return model, results
 
     def train_standard_smote(self):
-        """
-        Train XGBoost after applying standard SMOTE
-        to the training data.
-        """
+        """Train XGBoost after applying standard SMOTE."""
 
         print(
             "\n[Scenario 1B] "
@@ -147,12 +143,8 @@ class FraudModelTrainer:
             self.y_train
         )
 
-        print(
-            f"Original training shape: {self.X_train.shape}"
-        )
-        print(
-            f"SMOTE training shape:    {X_res.shape}"
-        )
+        print(f"Original training shape: {self.X_train.shape}")
+        print(f"SMOTE training shape:    {X_res.shape}")
 
         model = XGBClassifier(
             n_estimators=100,
@@ -171,7 +163,6 @@ class FraudModelTrainer:
         )
 
         joblib.dump(model, model_path)
-
         print(f"Model saved to: {model_path}")
 
         results = self.evaluate_performance(
@@ -182,13 +173,7 @@ class FraudModelTrainer:
         return model, results
 
     def train_kmeans_smote(self):
-        """
-        Train XGBoost using KMeans-SMOTE.
-
-        KMeans-SMOTE attempts to generate synthetic minority
-        samples in useful regions of the feature space instead
-        of treating the entire minority class uniformly.
-        """
+        """Train XGBoost using KMeans-SMOTE."""
 
         print(
             "\n[Scenario 1C] "
@@ -219,20 +204,16 @@ class FraudModelTrainer:
                 f"due to cluster sparsity: {e}"
             )
 
-            # Fallback to standard SMOTE
-            kmeans_smote = SMOTE(random_state=42)
+            # Fall back to standard SMOTE
+            fallback_smote = SMOTE(random_state=42)
 
-            X_res, y_res = kmeans_smote.fit_resample(
+            X_res, y_res = fallback_smote.fit_resample(
                 self.X_train,
                 self.y_train
             )
 
-        print(
-            f"Original training shape: {self.X_train.shape}"
-        )
-        print(
-            f"Resampled training shape: {X_res.shape}"
-        )
+        print(f"Original training shape: {self.X_train.shape}")
+        print(f"Resampled training shape: {X_res.shape}")
 
         model = XGBClassifier(
             n_estimators=100,
@@ -251,7 +232,6 @@ class FraudModelTrainer:
         )
 
         joblib.dump(model, model_path)
-
         print(f"Model saved to: {model_path}")
 
         results = self.evaluate_performance(
@@ -272,20 +252,10 @@ if __name__ == "__main__":
         os.path.join(CURRENT_DIR, "..")
     )
 
-    DATA_DIR = os.path.join(
-        BACKEND_DIR,
-        "data"
-    )
+    DATA_DIR = os.path.join(BACKEND_DIR, "data")
+    MODELS_DIR = os.path.join(BACKEND_DIR, "models")
 
-    MODELS_DIR = os.path.join(
-        BACKEND_DIR,
-        "models"
-    )
-
-    # ---------------------------------------------------------
-    # LOAD ALREADY PROCESSED DATA
-    # ---------------------------------------------------------
-
+    # Load processed training and testing data
     train_path = os.path.join(DATA_DIR, "train.csv")
     test_path = os.path.join(DATA_DIR, "test.csv")
 
@@ -305,10 +275,7 @@ if __name__ == "__main__":
     print("Loading processed test data...")
     test_df = pd.read_csv(test_path)
 
-    # ---------------------------------------------------------
-    # SEPARATE FEATURES AND TARGET
-    # ---------------------------------------------------------
-
+    # Separate features and target
     X_train = train_df.drop(columns=["isFraud"])
     y_train = train_df["isFraud"]
 
@@ -318,10 +285,7 @@ if __name__ == "__main__":
     print(f"Train shape: {X_train.shape}")
     print(f"Test shape:  {X_test.shape}")
 
-    # ---------------------------------------------------------
-    # TRAIN MODELS
-    # ---------------------------------------------------------
-
+    # Initialize trainer
     trainer = FraudModelTrainer(
         X_train=X_train,
         X_test=X_test,
@@ -330,6 +294,7 @@ if __name__ == "__main__":
         models_dir=MODELS_DIR
     )
 
+    # Train all three models
     results = []
 
     _, res_base = trainer.train_baseline()
@@ -342,10 +307,7 @@ if __name__ == "__main__":
         res_kmeans
     ])
 
-    # ---------------------------------------------------------
-    # RESULTS
-    # ---------------------------------------------------------
-
+    # Display benchmark summary
     df_results = pd.DataFrame(results)
 
     print(

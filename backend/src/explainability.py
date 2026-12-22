@@ -4,8 +4,7 @@ import joblib
 import pandas as pd
 import xgboost as xgb
 
-from google import genai
-from google.genai import types
+from groq import Groq
 from dotenv import load_dotenv
 
 
@@ -32,6 +31,12 @@ env_path = os.path.join(
 )
 
 load_dotenv(dotenv_path=env_path)
+
+
+class LLMExplanationError(RuntimeError):
+    def __init__(self, message: str, status_code: int = 502):
+        super().__init__(message)
+        self.status_code = status_code
 
 
 # ================================================================
@@ -124,7 +129,7 @@ class FraudXAIExplainer:
 
 
 # ================================================================
-# GEMINI EXPLANATION
+# GROQ EXPLANATION
 # ================================================================
 
     def generate_llm_explanation(self,
@@ -135,18 +140,16 @@ class FraudXAIExplainer:
     ) -> str:
 
         """
-        Uses Gemini to convert mathematical SHAP
+        Uses Groq to convert mathematical SHAP
         explanations into a human-readable fraud audit.
         """
 
-        api_key = os.getenv(
-            "GEMINI_API_KEY"
-        )
+        api_key = os.getenv("GROQ_API_KEY") or os.getenv("GEMINI_API_KEY")
 
         if not api_key:
-            return (
-                "⚠️ GEMINI_API_KEY environment variable "
-                "is not configured."
+            raise LLMExplanationError(
+                "GROQ_API_KEY environment variable is not configured.",
+                status_code=503,
             )
 
         # ------------------------------------------------------------
@@ -221,7 +224,7 @@ class FraudXAIExplainer:
             )
 
         # ------------------------------------------------------------
-        # Gemini prompt
+        # Groq prompt
         # ------------------------------------------------------------
 
         prompt = textwrap.dedent(f"""
@@ -285,48 +288,52 @@ class FraudXAIExplainer:
         """)
 
         # ------------------------------------------------------------
-        # Gemini API call
+        # Groq API call
         # ------------------------------------------------------------
 
         try:
 
-            client = genai.Client(
+            client = Groq(
                 api_key=api_key,
-                http_options=types.HttpOptions(timeout=15_000),
+                timeout=60.0,
             )
 
-            response = client.models.generate_content(
-                model="gemini-3.6-flash",
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.1,
-                    max_output_tokens=500
-                )
+            response = client.chat.completions.create(
+                model="openai/gpt-oss-20b",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.1,
+                max_tokens=500,
             )
 
-            audit_text = response.text
+            choices = response.choices or []
+            audit_text = (
+                choices[0].message.content
+                if choices and choices[0].message
+                else None
+            )
             if not audit_text or not audit_text.strip():
                 finish_reasons = [
-                    str(getattr(candidate, "finish_reason", "unknown"))
-                    for candidate in (getattr(response, "candidates", None) or [])
+                    str(getattr(choice, "finish_reason", "unknown"))
+                    for choice in choices
                 ]
                 reason = (
                     f" (finish reason: {', '.join(finish_reasons)})"
                     if finish_reasons
                     else ""
                 )
-                return (
-                    "⚠️ LLM Audit Generation Error: Gemini returned no audit text"
+                raise LLMExplanationError(
+                    "Groq returned no audit text"
                     f"{reason}."
                 )
 
             return audit_text.strip()
 
+        except LLMExplanationError:
+            raise
         except Exception as e:
-
-            return (
-                f"⚠️ LLM Audit Generation Error: {str(e)}"
-            )
+            raise LLMExplanationError(
+                f"Groq audit generation failed: {e}"
+            ) from e
 
 
 # ================================================================
@@ -479,16 +486,18 @@ if __name__ == "__main__":
         )
 
         # --------------------------------------------------------
-        # 4. Gemini explanation
+        # 4. Groq explanation
         # --------------------------------------------------------
 
-        audit_report = (xai.generate_llm_explanation(
+        try:
+            audit_report = xai.generate_llm_explanation(
                 risk_score=risk_score,
                 decision=decision,
                 input_df=sample_fraud,
                 shap_df=contributions
             )
-        )
+        except LLMExplanationError as e:
+            audit_report = f"⚠️ LLM Audit Generation Error: {e}"
 
         print(
             "\n--- GEMINI AUDIT REPORT ---"

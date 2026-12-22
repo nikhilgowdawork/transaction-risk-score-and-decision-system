@@ -8,7 +8,7 @@ The active implementation currently includes:
 
 - A preprocessing pipeline that filters PaySim transactions and engineers fraud-focused features.
 - A benchmark training workflow for baseline XGBoost, SMOTE + XGBoost, and KMeans-SMOTE + XGBoost.
-- Native XGBoost TreeSHAP explainability with optional Gemini audit text.
+- Native XGBoost TreeSHAP explainability with optional Groq audit text.
 - A River-based online learning simulation for stream evaluation and concept-drift monitoring.
 - A FastAPI dashboard for static-model transaction simulation, persistent history, model metrics, and live River predictions.
 - A preprocessing view showing raw-to-engineered features and train/test fraud-class imbalance.
@@ -56,7 +56,7 @@ The repository includes both the model-development workflow and a local FastAPI 
 The dashboard is served from `frontend/index.html` and backed by `backend/app/main.py`. It provides:
 
 - Persistent totals, decision counts, average risk, transaction history, and a risk-score chart.
-- Single-sample simulation and manual transaction analysis with SHAP and optional Gemini audit text.
+- Single-sample simulation and manual transaction analysis with SHAP and optional Groq audit text.
 - A memory-only River predict-then-learn stream with live websocket updates and in-session checkpoints.
 - Side-by-side holdout metrics for all three saved XGBoost models, including confusion matrices, plus preprocessing/class-imbalance views.
 - A simple static-model risk-score chart; transaction deep-analysis from the recent-transactions context menu; and a line-chart comparison of all three static models across evaluation metrics.
@@ -71,7 +71,7 @@ Run the dashboard from the repository root:
 uvicorn backend.app.main:app --reload
 ```
 
-Open `http://127.0.0.1:8000`. The dashboard requires the trained model and processed `backend/data/train.csv` and `backend/data/test.csv` files. Transaction scoring and SHAP details are served without waiting for Gemini; audit generation is an explicit optional request with a 15-second provider timeout. Gemini audit text additionally requires `GEMINI_API_KEY`. River session state resets whenever the backend process stops or restarts.
+Open `http://127.0.0.1:8000`. The dashboard requires the trained model and processed `backend/data/train.csv` and `backend/data/test.csv` files. Transaction scoring and SHAP details are served without waiting for Groq; audit generation is an explicit optional request with a 60-second provider timeout. Groq audit text requires `GROQ_API_KEY` (the legacy `GEMINI_API_KEY` name is also accepted). Failed audit requests are not saved as generated audit text and can be retried. River session state resets whenever the backend process stops or restarts.
 
 ## Data pipeline
 
@@ -165,7 +165,7 @@ The file includes:
 
 - `FraudXAIExplainer` for loading a trained XGBoost model and calculating native TreeSHAP contributions
 - `get_feature_contributions()` for ranking feature contribution values
-- `generate_llm_explanation()` to convert SHAP findings into a human-readable narrative using Gemini when `GEMINI_API_KEY` is configured
+- `generate_llm_explanation()` to convert SHAP findings into a human-readable narrative using Groq when `GROQ_API_KEY` is configured
 
 The default model path is:
 
@@ -179,7 +179,7 @@ backend/models/xgb_kmeans_smote.pkl
 python -m backend.src.explainability
 ```
 
-The dashboard calculates TreeSHAP values through XGBoost's native contribution predictor, avoiding the deprecated `ntree_limit` compatibility path. Deep analysis is requested separately from the fast scoring operation. Gemini audit generation is optional and may take longer than scoring.
+The dashboard calculates TreeSHAP values through XGBoost's native contribution predictor, avoiding the deprecated `ntree_limit` compatibility path. Deep analysis is requested separately from the fast scoring operation. Groq audit generation is optional and may take longer than scoring.
 
 ## Streaming simulation
 
@@ -254,12 +254,12 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### Optional Gemini configuration
+### Optional Groq configuration
 
-The explainability script checks for a `GEMINI_API_KEY` value in the project root environment file:
+The explainability script checks for a `GROQ_API_KEY` value in the project root environment file (or the legacy `GEMINI_API_KEY` name):
 
 ```env
-GEMINI_API_KEY=your_api_key_here
+GROQ_API_KEY=your_groq_api_key_here
 ```
 
 ## Dependency summary
@@ -275,7 +275,7 @@ The project uses the packages listed in `requirements.txt`, including:
 - river
 - streamlit
 - joblib
-- google-genai
+- groq
 - python-dotenv
 
 ## Notes
